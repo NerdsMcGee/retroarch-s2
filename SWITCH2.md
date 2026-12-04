@@ -83,7 +83,7 @@ Generated code is written to a libounce `Jit`'s staging view and made runnable w
 
 | Core | Notes |
 |---|---|
-| PCSX ReARMed | Dynarec with a compile thread. Stores through `sp` are checked for code written over (Gran Turismo runs its loader from the stack), and so are stores in a branch delay slot. With the HLE BIOS, `ReturnFromException` stops the dynarec while an exception handler runs nested, so the handler's loop sees it ended. Without this, Gran Turismo froze loading a race when there was no BIOS file. |
+| PCSX ReARMed | Dynarec with a compile thread. Stores through `sp` are checked for code written over (Gran Turismo runs its loader from the stack), and so are stores in a branch delay slot. With the HLE BIOS, `ReturnFromException` stops the dynarec while an exception handler runs nested, so the handler's loop sees it ended. Without this, Gran Turismo froze loading a race when there was no BIOS file. A command sent while a CD seek is still running cancels only the seek's completion interrupt, not the seek itself (an upstream bug left the drive seeking forever, so a game that resent Pause until it worked hung; seen with translated discs). |
 | PicoDrive | SH2 (32X) dynarec on the JIT, with far calls through x16. |
 | Flycast | SH4, ARM7 and DSP code in one JIT. Self-modifying code is tracked in software, because Horizon gives no write faults. Vulkan renderer. |
 | Mupen64Plus-Next | N64 dynarec and ParaLLEl-RSP's Lightning JIT on the JIT. ParaLLEl-RDP on Vulkan by default, with synchronous RDP off. volk's function pointers are renamed (`volk_sw2_rename.h`). GLideN64 needs `video_driver = "gl"` for this core, in `/retroarch/config/Mupen64Plus-Next/Mupen64Plus-Next.cfg`. The RDP command ring's worker spins for 250 µs before it sleeps, so the RSP doesn't pay a wake-up per command. ParaLLEl-RSP's vector loads and stores have halfword and NEON fast paths, and its operand shuffle and multiply-accumulates use native NEON on AArch64. The SP and DP interrupts come after an RSP task's length (ParaLLEl-RSP counts its cycles) instead of a fixed 1000 counts, so games pace themselves like real hardware; a yield request brings a pending task's interrupt forward. |
@@ -149,6 +149,7 @@ MSU-1 with bsnes: keep the ROM and its MSU-1 files loose in one folder, with the
 Fixed during testing:
 - PCSX ReARMed: Gran Turismo froze while loading a race. Code it ran from the stack went stale.
 - PCSX ReARMed: without a BIOS file, Gran Turismo froze or went black loading a race, every time with the compile thread off and sometimes with it on. Fixed in v0.4.1.
+- PCSX ReARMed: fan-translated discs hung at the first text window (music kept playing). An upstream CD-ROM bug: a Pause sent during a seek failed forever. Fixed after v0.5.3.
 - Frontend: after docking or undocking, the new screen stayed black. Handheld mode ran at 720p with an oversized menu. Returning from a Vulkan core to a GL menu froze. Fixed in v0.4.1.
 - Frontend: with Vulkan, V-Sync off and Threaded Video off, loading a game again with the same core sometimes ended in "An error occurred" (issue #5). Fixed by staying on FIFO, see above.
 - PicoDrive: 32X games crashed. The SH2 dynarec now runs on the JIT.

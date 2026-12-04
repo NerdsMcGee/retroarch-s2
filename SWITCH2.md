@@ -4,7 +4,7 @@ A port of RetroArch to the Switch 2. It uses libounce, a libnx-compatible librar
 
 ## Devkit
 
-Build with **libounce 20261125** and **OunceVK 20261123.1** or later, devkitPro pacman packages from the ouncebrew releases:
+Build with **libounce 20261127**, **OunceVK 20261123.1** and **libkaihen 20261201.1** or later, devkitPro pacman packages from the ouncebrew releases:
 - libounce, which also installs `switch2vars.sh` and the CMake toolchain;
 - OunceVK (Vulkan, EGL and OpenGL ES on Zink), built against libounce 20261123 or later;
 - libkaihen, for kaiHEN, the loader. In earlier SDKs it was called OunceHEN.
@@ -18,6 +18,7 @@ Before these packages, ounce-devkit (20261115b to 20261117) shipped all three to
 ## Build
 
 ```
+switch2/fetch_cores.sh         # every core checkout at its pinned commit, with its patch
 switch2/rebuild_release.sh     # every core and the frontend from zero objects, one NRO per core
 switch2/link_release.sh        # the frontend and the NROs only, from existing core archives
 ./build_switch2.sh             # the frontend NRO only (arguments go to make)
@@ -41,7 +42,7 @@ The scripts take their paths from `switch2/env.sh`. Set any of these in the envi
 - `picodrive/` and `libretro-fceumm/`;
 - `libretro-super/`, whose recipes `switch2/build_core.py` uses to clone a core.
 
-Each checkout gets its patch from `switch2/patches/` first (see Cores below).
+`switch2/fetch_cores.sh` fetches every checkout at the commit pinned in `switch2/cores.lock` and applies its patch from `switch2/patches/` (see Cores below). It needs only git and network access, and leaves an existing checkout alone when it is at the pinned commit.
 
 `Makefile.libounce` is `Makefile.libnx` with the libounce rules. It builds OpenGL ES 3 (`HAVE_OPENGLES3`) and Vulkan (`HAVE_VULKAN`, with `HAVE_SLANG` and `HAVE_RSLC`). Vulkan is the default driver. Desktop GL goes through Zink and hard-crashes the console.
 
@@ -91,7 +92,7 @@ Generated code is written to a libounce `Jit`'s staging view and made runnable w
 
 The release builds 24 cores. Each one is its own NRO, `/retroarch/cores/<name>_libretro_libnx.nro`.
 
-`switch2/patches/` holds one patch per core (`git apply` inside the core checkout). Each adds a `libounce` platform, and adds Switch 2 code where needed. Flycast's patch is for libretro/flycast at 6db95c1, FinalBurn Neo's for libretro/FBNeo at 12ec3ca.
+`switch2/patches/` holds one patch per core (`git apply` inside the core checkout). Each adds a `libounce` platform, and adds Switch 2 code where needed. `switch2/cores.lock` lists the upstream commit each patch is for.
 
 - `switch2/build_core.py <name>` builds a core's static archive.
 - mgba is CMake-only: build it with the devkit's `Switch2.cmake`.

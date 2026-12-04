@@ -243,7 +243,7 @@ index f85051d..2b4ef6e 100644
    int error_code = strerror_r(errno, error_message, BUFFER_SIZE);
    return error_code == 0 ? std::string(error_message) : "";
 diff --git a/src/libretro/libretro.cpp b/src/libretro/libretro.cpp
-index 2d90603..2abb25d 100644
+index 2d90603..ff6c88d 100644
 --- a/src/libretro/libretro.cpp
 +++ b/src/libretro/libretro.cpp
 @@ -557,6 +557,10 @@ static void check_variables(bool init)
@@ -257,3 +257,65 @@ index 2d90603..2abb25d 100644
  #endif
  
     var.key = "melonds_dsi_sdcard";
+@@ -799,6 +803,17 @@ void Mic_FeedNoise()
+     NDS::MicInputFrame(tmp, 735);
+ }
+ 
++// Tears down what _handle_load_game set up. The 3D renderer goes first:
++// NDS::DeInit does not reach it, and the soft renderer's thread must be
++// stopped here. On Switch the next NRO runs in the same process, so a
++// thread left waiting would take the next session's first wakeup.
++static void deinit_emulator(void)
++{
++   if (GPU3D::CurrentRenderer)
++      GPU::DeInitRenderer();
++   NDS::DeInit();
++}
++
+ static bool _handle_load_game(unsigned type, const struct retro_game_info *info)
+ {
+    std::vector <std::string> required_roms = {"bios7.bin", "bios9.bin", "firmware.bin"};
+@@ -910,7 +925,7 @@ static bool _handle_load_game(unsigned type, const struct retro_game_info *info)
+    if (!load_rom())
+    {
+       log_cb(RETRO_LOG_ERROR, "Couldn't load %s\n", rom_path.c_str());
+-      NDS::DeInit();
++      deinit_emulator();
+       return false;
+    }
+    
+@@ -935,7 +950,7 @@ static bool _handle_load_game(unsigned type, const struct retro_game_info *info)
+       if (!gba_loaded)
+       {
+          log_cb(RETRO_LOG_ERROR, "Couldn't load %s\n", info[1].path ? info[1].path : gba_game_name);
+-         NDS::DeInit();
++         deinit_emulator();
+          return false;
+       }
+    }
+@@ -950,7 +965,7 @@ bool retro_load_game(const struct retro_game_info *info)
+ 
+ void retro_unload_game(void)
+ {
+-   NDS::DeInit();
++   deinit_emulator();
+ }
+ 
+ unsigned retro_get_region(void)
+diff --git a/src/libretro/platform.cpp b/src/libretro/platform.cpp
+index 3a4f6f6..f202f22 100644
+--- a/src/libretro/platform.cpp
++++ b/src/libretro/platform.cpp
+@@ -191,9 +191,9 @@ namespace Platform
+ 
+    void Thread_Free(Thread *thread)
+    {
+-   #if HAVE_THREADS
+-      sthread_detach((sthread_t*)thread);
+-   #endif
++      // Every caller joins first (Thread_Wait), and sthread_join has
++      // already released it; detaching it as well would free it twice.
++      (void)thread;
+    }
+ 
+    struct ThreadData

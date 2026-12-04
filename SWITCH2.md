@@ -140,7 +140,7 @@ The release builds 25 cores, melonDS among them as a very early work in progress
   - FinalBurn Neo (`fbneo`, Neo Geo, CPS1-3 and other boards): played. Metal Slug 3 (Neo Geo), Street Fighter III: 3rd Strike (CPS3, `sfiii3n`). ROM sets must match FBNeo's own DAT; Neo Geo games also need `neogeo.zip`, next to the ROMs or in `/retroarch/cores/system/fbneo/`.
 
 - **Nintendo DS (very early, work in progress)**
-  - melonDS (`melonds`, ARM64 JIT on kaiHEN without fast memory, software renderer): unfinished. Mario Kart DS ran in a first test; it sometimes freezes at launch, and other games are untested. Without `bios7.bin`, `bios9.bin` and `firmware.bin` in `/retroarch/cores/system` it uses its built-in FreeBIOS.
+  - melonDS (`melonds`, ARM64 JIT on kaiHEN without fast memory, software renderer): unfinished. Mario Kart DS runs, also when loaded again after Close Content (v0.5.2 stalled there: the core left its render thread running at unload, and the next NRO inherits it); other games are untested. Without `bios7.bin`, `bios9.bin` and `firmware.bin` in `/retroarch/cores/system` it uses its built-in FreeBIOS.
 
 So far 12 cores are played, 2 boot, and 10 are not tested; melonDS is a work in progress.
 

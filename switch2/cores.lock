@@ -1,0 +1,31 @@
+# Core sources for the Switch 2 build, pinned to the commits release
+# v0.5.1 was built from. One line per checkout:
+#   <path under SW2_WORK>  <git url>  <commit>  <patch in switch2/patches, or ->  <sub|->
+# switch2/fetch_cores.sh clones each one (shallow; submodules only where the
+# last column says sub) and applies its patch. libretro-super only supplies
+# recipes for build_core.py.
+cores/libretro-snes9x              https://github.com/libretro/snes9x.git                   fae2fea08f74180759ef540ee94259213f503480 libretro-snes9x.patch -
+cores/libretro-snes9x2010          https://github.com/libretro/snes9x2010.git               fe690dd321fa5a46b5234a2bde089d2518c62b0e libretro-snes9x2010.patch -
+cores/libretro-bsnes               https://github.com/libretro/bsnes-libretro.git           b51612a74c4ff4b91aa55eb094940d9d848e0e96 libretro-bsnes.patch -
+cores/libretro-nestopia            https://github.com/libretro/nestopia.git                 f1e02d12664834536edbf7352995a3d0cd1caef4 libretro-nestopia.patch -
+cores/libretro-quicknes            https://github.com/libretro/QuickNES_Core.git            26bb785c9deddb66a17717b21bb4e328f03ade32 libretro-quicknes.patch -
+cores/libretro-mesen               https://github.com/libretro/Mesen.git                    0102910c39ad1a62bc3f784466f3f67ca9eae335 libretro-mesen.patch -
+cores/libretro-gearboy             https://github.com/drhelius/Gearboy.git                  c2beeea6e202a41f796c4026fa0caaee1b904662 libretro-gearboy.patch -
+cores/libretro-sameboy             https://github.com/libretro/SameBoy.git                  aa158a889a48b538a0302873704a34577c8eb67d libretro-sameboy.patch -
+cores/libretro-vba_next            https://github.com/libretro/vba-next.git                 788192f215ad0a1413f1625b40ebba3423fa0ade libretro-vba_next.patch -
+cores/libretro-genesis_plus_gx     https://github.com/libretro/Genesis-Plus-GX.git          b9c2316441978d4015ba30e9a95d9b0e6f8ee981 libretro-genesis_plus_gx.patch -
+cores/libretro-gearsystem          https://github.com/drhelius/Gearsystem.git               1be9a12b82cae84ddd6f9b7006d546abe2d58bd4 libretro-gearsystem.patch -
+cores/libretro-beetle_pce_fast     https://github.com/libretro/beetle-pce-fast-libretro.git 2de1ce1c3f237b161c126c54ba407990bb86d1e9 libretro-beetle_pce_fast.patch -
+cores/libretro-beetle_supergrafx   https://github.com/libretro/beetle-supergrafx-libretro.git 9c11dcd213a79d57d2c86313971631af801f2cdc libretro-beetle_supergrafx.patch -
+cores/libretro-handy               https://github.com/libretro/libretro-handy.git           bc55d462f0b2d6b073ea93dc552ebd73cec60fd1 libretro-handy.patch -
+cores/libretro-prosystem           https://github.com/libretro/prosystem-libretro.git       8a88014287c7a01cd568067e5a557d0a2b2a051f libretro-prosystem.patch -
+cores/libretro-gambatte            https://github.com/libretro/gambatte-libretro.git        77f2567d718b8973d02caa2daa8dce4953faf811 libretro-gambatte.patch -
+cores/libretro-stella              https://github.com/stella-emu/stella.git                 4bedaf893c24739cb8f520153066cb6fe53a38d6 libretro-stella.patch -
+cores/libretro-fbneo               https://github.com/libretro/FBNeo.git                    12ec3ca2de7e5677d03b533c12cd9395a28212b0 libretro-fbneo.patch -
+cores/libretro-mgba                https://github.com/libretro/mgba.git                     7a12d6d4b9acb14c0ae62c9166b6a2f3d08007f6 - -
+cores/libretro-pcsx_rearmed        https://github.com/libretro/pcsx_rearmed.git             7b0e8f8fadfbce3d170d195b9d9eecaabfa08c8e libretro-pcsx_rearmed.patch sub
+cores/libretro-flycast-jit         https://github.com/libretro/flycast.git                  6db95c11aba218bc5d0eecb1c7502a5114ae5bc3 libretro-flycast-jit.patch -
+cores/libretro-mupen64plus_next    https://github.com/libretro/mupen64plus-libretro-nx.git  15bada85906593376e8fd697f1b0b3af3a20f512 libretro-mupen64plus_next.patch -
+picodrive                          https://github.com/libretro/picodrive.git                1890c2932234c9d30f4cd3851d02228baae8f09e picodrive.patch sub
+libretro-fceumm                    https://github.com/libretro/libretro-fceumm.git          e0f3086a8104f8fbbe49a2615b10401504a9533f libretro-fceumm.patch -
+libretro-super                     https://github.com/libretro/libretro-super.git           f7786ec5db34c5dcba15b96712e7211021ed4b7b - -

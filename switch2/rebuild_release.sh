@@ -41,7 +41,7 @@ for spec in \
   "handy libretro-handy Makefile" \
   "prosystem libretro-prosystem Makefile" \
   "gambatte libretro-gambatte Makefile" \
-  "stella libretro-stella/src/os/libretro Makefile src/os/libretro"   "fbneo libretro-fbneo/src/burner/libretro Makefile"; do
+  "stella libretro-stella/src/os/libretro Makefile src/os/libretro"   "fbneo libretro-fbneo/src/burner/libretro Makefile"   "melonds libretro-melonds Makefile"; do
   set -- $spec
   clean_make $SW2_CORES/$2 $3
   if python3 $V/switch2/build_core.py $1 $4 >> $LOG 2>&1; then say "OK $1"; else say "FAIL $1"; fi
@@ -104,7 +104,7 @@ if make -f Makefile.libounce HAVE_STATIC_DUMMY=1 -j10 > $L/frontend.log 2>&1 && 
 else say "FRONTEND FAIL"; exit 1; fi
 for name in snes9x snes9x2010 bsnes nestopia quicknes mesen gearboy sameboy vba_next genesis_plus_gx \
   gearsystem mednafen_pce_fast mednafen_supergrafx handy prosystem gambatte stella mgba picodrive \
-  fceumm pcsx_rearmed flycast mupen64plus_next fbneo; do
+  fceumm pcsx_rearmed flycast mupen64plus_next fbneo melonds; do
   lib=$O/$name.a
   [ $name = flycast ] && lib=$O/flycast_jit.a
   if [ ! -f $lib ] || [ $lib -ot $STAMP ]; then say "NRO SKIP $name (no fresh .a)"; continue; fi
@@ -115,6 +115,6 @@ for name in snes9x snes9x2010 bsnes nestopia quicknes mesen gearboy sameboy vba_
   else say "NRO FAIL $name"; fi
 done
 rm -f libretro_libnx.a retroarch_switch.elf retroarch_switch.nro
-n=0; for f in $OUT/*.nro; do s=$(strings $f | grep -cE "sw2_trace|retroarch-trace|menuwatch|swapgap|^fc: |^psx: |^n64[a-z]*: |vk: ctx|ouncehen"); [ $s -ne 0 ] && { say "TRACE STRINGS $s in $(basename $f)"; n=1; }; done
+n=0; for f in $OUT/*.nro; do s=$(strings $f | grep -cE "sw2_trace|retroarch-trace|menuwatch|swapgap|^fc: |^psx: |^n64[a-z]*: |vk: ctx|ouncehen|sw2diag"); [ $s -ne 0 ] && { say "TRACE STRINGS $s in $(basename $f)"; n=1; }; done
 [ $n -eq 0 ] && say "no trace strings in any NRO"
 say "ALL DONE"

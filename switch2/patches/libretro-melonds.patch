@@ -1,0 +1,259 @@
+diff --git a/Makefile b/Makefile
+index 6d79be7..1d5852f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -234,6 +234,22 @@ else ifeq ($(platform), libnx)
+    HAVE_NEON = 1
+    #JIT_ARCH = aarch64 # TODO: Re-add when armjit memory problems are fixed upstream
+ #######################################
++# Nintendo Switch 2 (libounce): software renderer, ARM64 JIT on kaiHEN
++# without fast memory. Desktop GL goes through Zink and crashes the console.
++else ifeq ($(platform), libounce)
++   include $(DEVKITPRO)/libounce/switch2_rules
++   TARGET := $(TARGET_NAME)_libretro_libnx.a
++   DEFINES := -DSWITCH=1 -D__SWITCH__=1 -D__SWITCH2__ -DHAVE_LIBNX=1
++   CFLAGS := -I$(LIBNX)/include/ -I$(PORTLIBS)/include/ -ffunction-sections -fdata-sections -ftls-model=local-exec -specs=$(LIBNX)/switch.specs
++   CFLAGS += $(SWITCH2_CPU) -mtp=soft -I$(DEVKITPRO)/portlibs/switch2/include
++   fpic := -fPIE
++   CXXFLAGS := $(ASFLAGS) $(CFLAGS)
++   STATIC_LINKING = 1
++   HAVE_OPENGL = 0
++   HAVE_THREADS = 1
++   HAVE_NEON = 1
++   JIT_ARCH = aarch64
++#######################################
+ 
+ # RPi4
+ else ifeq ($(platform), rpi4_64)
+diff --git a/src/ARMJIT_A64/ARMJIT_Compiler.cpp b/src/ARMJIT_A64/ARMJIT_Compiler.cpp
+index 5941656..b0874fc 100644
+--- a/src/ARMJIT_A64/ARMJIT_Compiler.cpp
++++ b/src/ARMJIT_A64/ARMJIT_Compiler.cpp
+@@ -24,6 +24,9 @@
+ 
+ #ifdef __SWITCH__
+ #include <switch.h>
++#ifdef __SWITCH2__
++#include <kaihen.h>
++#endif
+ 
+ extern char __start__;
+ #else
+@@ -68,6 +71,35 @@ const int JitMemSize = 16 * 1024 * 1024;
+ u8 JitMem[JitMemSize];
+ #endif
+ 
++#ifdef __SWITCH2__
++// The code is written to the Jit's staging view and runs from its executable
++// view; FlushIcacheSection (Arm64Emitter.cpp) publishes what was written.
++static Jit Sw2Jit;
++static bool Sw2JitReady;
++
++extern "C" void sw2_melonds_jit_publish(const u8* rxStart, const u8* rxEnd)
++{
++    if (!Sw2JitReady || rxEnd <= rxStart)
++        return;
++    const uintptr_t base = (uintptr_t)jitGetRxAddr(&Sw2Jit);
++    uintptr_t start = (uintptr_t)rxStart & ~(uintptr_t)63;
++    uintptr_t end = ((uintptr_t)rxEnd + 63) & ~(uintptr_t)63;
++    if (start < base)
++        start = base;
++    if (end > base + Sw2Jit.size)
++        end = base + Sw2Jit.size;
++    if (end <= start)
++        return;
++    KaihenJitRange range = { start - base, end - start };
++    Result rc = kaihenJitPublishRanges(&Sw2Jit, &range, 1);
++    if (R_FAILED(rc))
++    {
++        printf("melonDS: kaihenJitPublishRanges failed: %08x\n", (unsigned)rc);
++        abort();
++    }
++}
++#endif
++
+ void Compiler::MovePC()
+ {
+     ADD(MapReg(15), MapReg(15), Thumb ? 2 : 4);
+@@ -220,7 +252,20 @@ void Compiler::PopRegs(bool saveHiRegs, bool saveRegsToBeChanged)
+ 
+ Compiler::Compiler()
+ {
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    Result rc = jitCreate(&Sw2Jit, JitMemSize);
++    if (R_FAILED(rc))
++    {
++        printf("melonDS: jitCreate failed: %08x\n", (unsigned)rc);
++        abort();
++    }
++    if (Sw2Jit.is_executable)
++        jitTransitionToWritable(&Sw2Jit);
++    Sw2JitReady = true;
++
++    SetCodeBase((u8*)jitGetRwAddr(&Sw2Jit), (u8*)jitGetRxAddr(&Sw2Jit));
++    JitMemMainSize = JitMemSize;
++#elif defined(__SWITCH__)
+     JitRWBase = aligned_alloc(0x1000, JitMemSize);
+ 
+     JitRXStart = (u8*)&__start__ - JitMemSize - 0x1000;
+@@ -469,7 +514,13 @@ Compiler::Compiler()
+ 
+ Compiler::~Compiler()
+ {
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    if (Sw2JitReady)
++    {
++        Sw2JitReady = false;
++        jitClose(&Sw2Jit);
++    }
++#elif defined(__SWITCH__)
+     if (JitRWStart != NULL)
+     {
+         bool succeded = R_SUCCEEDED(svcUnmapProcessMemory(JitRWStart, envGetOwnProcessHandle(), (u64)JitRXStart, JitMemSize));
+@@ -853,6 +904,10 @@ void Compiler::Reset()
+ 
+     for (int i = 0; i < (JitMemMainSize + JitMemSecondarySize) / 4; i++)
+         *(((u32*)GetRWPtr()) + i) = brk_0;
++#ifdef __SWITCH2__
++    // written through the staging view: make it the code that runs
++    FlushIcacheSection((u8*)GetRXPtr(), (u8*)GetRXPtr() + JitMemMainSize + JitMemSecondarySize);
++#endif
+ }
+ 
+ void Compiler::Comp_AddCycles_C(bool forceNonConstant)
+diff --git a/src/ARMJIT_Memory.cpp b/src/ARMJIT_Memory.cpp
+index 6d2e50a..90e1a1b 100644
+--- a/src/ARMJIT_Memory.cpp
++++ b/src/ARMJIT_Memory.cpp
+@@ -113,7 +113,9 @@ bool FaultHandler(FaultDescription& faultDesc);
+ #define ASHMEM_DEVICE "/dev/ashmem"
+ #endif
+ 
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++// No fault handler: fast memory is off on Switch 2 (no memory faults).
++#elif defined(__SWITCH__)
+ // with LTO the symbols seem to be not properly overriden
+ // if they're somewhere else
+ 
+@@ -296,7 +298,9 @@ enum
+ u8 MappingStatus9[1 << (32-12)];
+ u8 MappingStatus7[1 << (32-12)];
+ 
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++u8* MemoryBase;
++#elif defined(__SWITCH__)
+ VirtmemReservation* FastMem9Reservation, *FastMem7Reservation;
+ u8* MemoryBase;
+ u8* MemoryBaseCodeMem;
+@@ -312,7 +316,9 @@ int MemoryFile;
+ bool MapIntoRange(u32 addr, u32 num, u32 offset, u32 size)
+ {
+     u8* dst = (u8*)(num == 0 ? FastMem9Start : FastMem7Start) + addr;
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    return false; // no fast memory
++#elif defined(__SWITCH__)
+     Result r = (svcMapProcessMemory(dst, envGetOwnProcessHandle(), 
+         (u64)(MemoryBaseCodeMem + offset), size));
+     return R_SUCCEEDED(r);
+@@ -327,7 +333,9 @@ bool MapIntoRange(u32 addr, u32 num, u32 offset, u32 size)
+ bool UnmapFromRange(u32 addr, u32 num, u32 offset, u32 size)
+ {
+     u8* dst = (u8*)(num == 0 ? FastMem9Start : FastMem7Start) + addr;
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    return false; // no fast memory
++#elif defined(__SWITCH__)
+     Result r = svcUnmapProcessMemory(dst, envGetOwnProcessHandle(),
+         (u64)(MemoryBaseCodeMem + offset), size);
+     return R_SUCCEEDED(r);
+@@ -697,7 +705,16 @@ const u64 AddrSpaceSize = 0x100000000;
+ 
+ void Init()
+ {
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++    // the emulated memory only; no fast memory views of it
++    MemoryBase = (u8*)aligned_alloc(0x1000, MemoryTotalSize);
++    assert(MemoryBase);
++    memset(MemoryBase, 0, MemoryTotalSize);
++    FastMem9Start = nullptr;
++    FastMem7Start = nullptr;
++
++    u8* basePtr = MemoryBase;
++#elif defined(__SWITCH__)
+     MemoryBase = (u8*)aligned_alloc(0x1000, MemoryTotalSize);
+     virtmemLock();
+     MemoryBaseCodeMem = (u8*)virtmemFindCodeMemory(MemoryTotalSize, 0x1000);
+@@ -808,7 +825,10 @@ void Init()
+ 
+ void DeInit()
+ {
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++    free(MemoryBase);
++    MemoryBase = nullptr;
++#elif defined(__SWITCH__)
+     virtmemLock();
+     virtmemRemoveReservation(FastMem9Reservation);
+     virtmemRemoveReservation(FastMem7Reservation);
+diff --git a/src/dolphin/Arm64Emitter.cpp b/src/dolphin/Arm64Emitter.cpp
+index 47e97b1..b712a93 100644
+--- a/src/dolphin/Arm64Emitter.cpp
++++ b/src/dolphin/Arm64Emitter.cpp
+@@ -384,11 +384,22 @@ void ARM64XEmitter::FlushIcache()
+   m_lastCacheFlushEnd = m_code;
+ }
+ 
++#ifdef __SWITCH2__
++extern "C" void sw2_melonds_jit_publish(const u8* rxStart, const u8* rxEnd);
++#endif
++
+ void ARM64XEmitter::FlushIcacheSection(u8* start, u8* end)
+ {
+   if (start == end)
+     return;
+ 
++#ifdef __SWITCH2__
++  // kaiHEN copies the staged code to the executable view and invalidates
++  // this thread's instruction cache for it
++  sw2_melonds_jit_publish(start, end);
++  return;
++#endif
++
+ #if defined(__APPLE__)
+   // Header file says this is equivalent to: sys_icache_invalidate(start, end - start);
+   sys_cache_control(kCacheFunctionPrepareForExecution, start, end - start);
+diff --git a/src/dolphin/CommonFuncs.cpp b/src/dolphin/CommonFuncs.cpp
+index f85051d..2b4ef6e 100644
+--- a/src/dolphin/CommonFuncs.cpp
++++ b/src/dolphin/CommonFuncs.cpp
+@@ -32,6 +32,9 @@ std::string LastStrerrorString()
+ #if defined(__GLIBC__) && (_GNU_SOURCE || (_POSIX_C_SOURCE < 200112L && _XOPEN_SOURCE < 600))
+   const char* str = strerror_r(errno, error_message, BUFFER_SIZE);
+   return std::string(str);
++#elif defined(__SWITCH__)
++  (void)error_message;
++  return std::string(strerror(errno));
+ #else
+   int error_code = strerror_r(errno, error_message, BUFFER_SIZE);
+   return error_code == 0 ? std::string(error_message) : "";
+diff --git a/src/libretro/libretro.cpp b/src/libretro/libretro.cpp
+index 2d90603..2abb25d 100644
+--- a/src/libretro/libretro.cpp
++++ b/src/libretro/libretro.cpp
+@@ -557,6 +557,10 @@ static void check_variables(bool init)
+       else
+          Config::JIT_FastMemory = false;
+    }
++#ifdef __SWITCH2__
++   // fast memory needs memory faults, which Switch 2 doesn't deliver here
++   Config::JIT_FastMemory = false;
++#endif
+ #endif
+ 
+    var.key = "melonds_dsi_sdcard";

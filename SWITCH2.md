@@ -90,13 +90,13 @@ Generated code is written to a libounce `Jit`'s staging view and made runnable w
 
 ## Cores
 
-The release builds 24 cores. Each one is its own NRO, `/retroarch/cores/<name>_libretro_libnx.nro`.
+The release builds 25 cores, melonDS among them as a very early work in progress. Each one is its own NRO, `/retroarch/cores/<name>_libretro_libnx.nro`.
 
 `switch2/patches/` holds one patch per core (`git apply` inside the core checkout). Each adds a `libounce` platform, and adds Switch 2 code where needed. `switch2/cores.lock` lists the upstream commit each patch is for.
 
 - `switch2/build_core.py <name>` builds a core's static archive.
 - mgba is CMake-only: build it with the devkit's `Switch2.cmake`.
-- `switch2/rebuild_release.sh` builds all 24 and the frontend.
+- `switch2/rebuild_release.sh` builds all 25 and the frontend.
 - bsnes builds with its own nall makefile: `make -f GNUmakefile target=libretro binary=library local=false platform=libounce` in `bsnes/`. Without `local=false` it adds `-march=native`.
 
 ### Built cores and hardware testing
@@ -139,7 +139,10 @@ The release builds 24 cores. Each one is its own NRO, `/retroarch/cores/<name>_l
 - **Arcade**
   - FinalBurn Neo (`fbneo`, Neo Geo, CPS1-3 and other boards): played. Metal Slug 3 (Neo Geo), Street Fighter III: 3rd Strike (CPS3, `sfiii3n`). ROM sets must match FBNeo's own DAT; Neo Geo games also need `neogeo.zip`, next to the ROMs or in `/retroarch/cores/system/fbneo/`.
 
-So far 12 cores are played, 2 boot, and 10 are not tested.
+- **Nintendo DS (very early, work in progress)**
+  - melonDS (`melonds`, ARM64 JIT on kaiHEN without fast memory, software renderer): unfinished. Mario Kart DS ran in a first test; it sometimes freezes at launch, and other games are untested. Without `bios7.bin`, `bios9.bin` and `firmware.bin` in `/retroarch/cores/system` it uses its built-in FreeBIOS.
+
+So far 12 cores are played, 2 boot, and 10 are not tested; melonDS is a work in progress.
 
 MSU-1 with bsnes: keep the ROM and its MSU-1 files loose in one folder, with the ROM's base name: `Game.sfc`, `Game.msu`, `Game-1.pcm`, `Game-2.pcm` and so on. A zipped ROM does not work, because RetroArch unpacks it to a temporary folder where bsnes cannot find the MSU-1 files.
 

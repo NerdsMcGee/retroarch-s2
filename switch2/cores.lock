@@ -26,6 +26,7 @@ cores/libretro-mgba                https://github.com/libretro/mgba.git         
 cores/libretro-pcsx_rearmed        https://github.com/libretro/pcsx_rearmed.git             7b0e8f8fadfbce3d170d195b9d9eecaabfa08c8e libretro-pcsx_rearmed.patch sub
 cores/libretro-flycast-jit         https://github.com/libretro/flycast.git                  6db95c11aba218bc5d0eecb1c7502a5114ae5bc3 libretro-flycast-jit.patch -
 cores/libretro-mupen64plus_next    https://github.com/libretro/mupen64plus-libretro-nx.git  15bada85906593376e8fd697f1b0b3af3a20f512 libretro-mupen64plus_next.patch -
+cores/libretro-melonds             https://github.com/libretro/melonDS.git                  4081e8358e66f1ea11879560be6b813dfeaab75a libretro-melonds.patch -
 picodrive                          https://github.com/libretro/picodrive.git                1890c2932234c9d30f4cd3851d02228baae8f09e picodrive.patch sub
 libretro-fceumm                    https://github.com/libretro/libretro-fceumm.git          e0f3086a8104f8fbbe49a2615b10401504a9533f libretro-fceumm.patch -
 libretro-super                     https://github.com/libretro/libretro-super.git           f7786ec5db34c5dcba15b96712e7211021ed4b7b - -
